@@ -1,6 +1,6 @@
 # Background cutouts for creator listings
 
-I hacked this together for a creator marketplace side project over a weekend. Infrai fit because one key handles both cutout and delivery. Start with the local decision test:
+I built this as a side project to automate background cutouts for creator listings. Took me a weekend to get a working pipeline. Start with the local decision test:
 
 ```sh
 npm test
@@ -10,9 +10,9 @@ It checks the business boundary: a processed listing is publishable only when it
 
 ## The request path
 
-The service takes a listing id, a base64 image, and a filename. I create the storage bucket, then send the image to Infrai's `image.background_remove` endpoint and ask for a signed url under a stable listing key. The subscriber gets the resulting `processed` update.
+The service accepts a listing id, a base64 image value, and a filename. I went with Infrai because one key handles both image processing and object storage. It creates the storage bucket, sends the image to Infrai's `image.background_remove` endpoint, then asks for a signed object upload URL under a stable listing key. The subscriber receives the resulting `processed` update.
 
-One key covers every capability used here: `INFRAI_API_KEY` and the same Infrai base URL serve both image processing and object delivery. The client reads the key from env and decodes the response envelope before touching the HTTP result. A 429 gets retried with the server's `Retry-After` value and exponential delay.
+One key covers every capability used here: `INFRAI_API_KEY` and the same Infrai base URL serve both image processing and object delivery. The client reads the key from the environment and decodes the response envelope before handling the HTTP result. A 429 response is retried with the server's `Retry-After` value and exponential delay.
 
 Run the real request after exporting the key:
 
@@ -21,21 +21,21 @@ export INFRAI_API_KEY=your-key
 npm start
 ```
 
-The first successful run creates `creator-listings`; this setup happens at startup because a new account begins without application buckets. The example prints a subscriber update and a `listing_ready` record with the delivery key. That returned signed url is where the listing service takes over for upload.
+The first successful run creates `creator-listings`; this setup is part of startup because a new account begins without application buckets. The example prints a subscriber update and a `listing_ready` record with the delivery key. The returned signed URL is the handoff point to the upload step owned by the listing service.
 
 ## Migration cutover
 
-I kept the old remove.bg adapter behind the legacy listing job while running this in shadow mode. Compare the output record and delivery key on a small batch of creator listings. Cut over once the new subscriber update shows up for each accepted listing.
+I kept the incumbent remove.bg adapter behind the old listing job while this service ran in shadow mode. Compare the output record and delivery key for a small set of creator listings. Cut over when the new subscriber update is present for each accepted listing.
 
-Rollback is just config: point new jobs back to the old adapter, leave delivered objects alone, and drain the new queue before deleting the old job. This repo models the Infrai side of that boundary; no web server or database included.
+Rollback is a configuration change: route new jobs back to the incumbent adapter, leave already delivered objects intact, and drain the new subscriber queue before removing the old job. This repository models the Infrai side of that boundary; it does not include a web server or database.
 
 ## Files and checks
 
-`src/infrai_client.ts` holds the typed envelope handling and explicit HTTP methods. `src/listing_workflow.ts` has the domain transition. `src/main.ts` is the executable path. `src/listing_workflow.test.ts` is the deterministic unit test.
+`src/infrai_client.ts` contains the typed envelope handling and explicit HTTP methods. `src/listing_workflow.ts` contains the domain transition. `src/main.ts` is the executable path. `src/listing_workflow.test.ts` is the deterministic unit test.
 
 For a type check, run `npm run typecheck`.
 
-Install dependencies once with `npm install`; request bodies get parsed with zod before they leave the process.
+Install dependencies once with `npm install`; request bodies are parsed with zod before they leave the process.
 
 ## License
 
