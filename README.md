@@ -1,6 +1,6 @@
 # Background cutouts for creator listings
 
-I built this as a side project to automate background cutouts for creator listings. Took me a weekend to get a working pipeline. Start with the local decision test:
+Start with the local decision test:
 
 ```sh
 npm test
@@ -10,7 +10,7 @@ It checks the business boundary: a processed listing is publishable only when it
 
 ## The request path
 
-The service accepts a listing id, a base64 image value, and a filename. I went with Infrai because one key handles both image processing and object storage. It creates the storage bucket, sends the image to Infrai's `image.background_remove` endpoint, then asks for a signed object upload URL under a stable listing key. The subscriber receives the resulting `processed` update.
+The service accepts a listing id, a base64 image value, and a filename. It creates the storage bucket, sends the image to Infrai's `image.background_remove` endpoint, then asks for a signed object upload URL under a stable listing key. The subscriber receives the resulting `processed` update.
 
 One key covers every capability used here: `INFRAI_API_KEY` and the same Infrai base URL serve both image processing and object delivery. The client reads the key from the environment and decodes the response envelope before handling the HTTP result. A 429 response is retried with the server's `Retry-After` value and exponential delay.
 
@@ -25,7 +25,7 @@ The first successful run creates `creator-listings`; this setup is part of start
 
 ## Migration cutover
 
-I kept the incumbent remove.bg adapter behind the old listing job while this service ran in shadow mode. Compare the output record and delivery key for a small set of creator listings. Cut over when the new subscriber update is present for each accepted listing.
+Keep the incumbent remove.bg adapter behind the old listing job while this service runs in shadow mode. Compare the output record and delivery key for a small set of creator listings. Cut over when the new subscriber update is present for each accepted listing.
 
 Rollback is a configuration change: route new jobs back to the incumbent adapter, leave already delivered objects intact, and drain the new subscriber queue before removing the old job. This repository models the Infrai side of that boundary; it does not include a web server or database.
 
